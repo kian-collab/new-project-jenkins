@@ -1,0 +1,448 @@
+// SiteGenerator.java
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+
+public class SiteGenerator {
+    private static final String OUTPUT_DIR = "generated_site";
+    private static final String CSS_CONTENT = """
+        /* modern-reset-and-base.css */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: linear-gradient(145deg, #f8fafc 0%, #eef2f6 100%);
+            color: #0f172a;
+            line-height: 1.5;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 1.5rem;
+        }
+        
+        /* navigation */
+        .navbar {
+            background: rgba(255,255,255,0.92);
+            backdrop-filter: blur(12px);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            border-bottom: 1px solid rgba(203,213,225,0.5);
+        }
+        
+        .nav-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 1.5rem;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .logo {
+            font-size: 1.7rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #2563eb, #7c3aed);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            letter-spacing: -0.02em;
+        }
+        
+        .nav-links {
+            display: flex;
+            gap: 2rem;
+            list-style: none;
+        }
+        
+        .nav-links a {
+            text-decoration: none;
+            font-weight: 500;
+            color: #1e293b;
+            transition: color 0.2s ease;
+        }
+        
+        .nav-links a:hover {
+            color: #2563eb;
+        }
+        
+        /* cards */
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 2rem;
+            margin: 3rem 0;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 1.5rem;
+            padding: 1.8rem;
+            box-shadow: 0 20px 35px -12px rgba(0,0,0,0.08);
+            transition: transform 0.2s, box-shadow 0.2s;
+            border: 1px solid rgba(226,232,240,0.6);
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 25px 40px -12px rgba(0,0,0,0.15);
+        }
+        
+        .card h3 {
+            font-size: 1.5rem;
+            margin-bottom: 0.75rem;
+            background: linear-gradient(120deg, #1e293b, #334155);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+        }
+        
+        .card p {
+            color: #475569;
+            margin-bottom: 1.2rem;
+        }
+        
+        .btn {
+            display: inline-block;
+            background: #2563eb;
+            color: white;
+            padding: 0.5rem 1.2rem;
+            border-radius: 2rem;
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 0.9rem;
+            transition: background 0.2s, transform 0.1s;
+        }
+        
+        .btn:hover {
+            background: #1d4ed8;
+            transform: scale(0.98);
+        }
+        
+        /* hero section */
+        .hero {
+            text-align: center;
+            padding: 4rem 0 2rem;
+        }
+        
+        .hero h1 {
+            font-size: 3.2rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #0f172a, #2563eb, #7c3aed);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            margin-bottom: 1rem;
+            letter-spacing: -0.02em;
+        }
+        
+        .hero p {
+            font-size: 1.25rem;
+            color: #334155;
+            max-width: 700px;
+            margin: 0 auto;
+        }
+        
+        footer {
+            text-align: center;
+            padding: 2.5rem 0;
+            margin-top: 3rem;
+            border-top: 1px solid #e2e8f0;
+            color: #5b6e8c;
+            background: #ffffffcc;
+        }
+        
+        @media (max-width: 700px) {
+            .nav-container {
+                flex-direction: column;
+                gap: 0.8rem;
+            }
+            .hero h1 {
+                font-size: 2.2rem;
+            }
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        """;
+
+    // Data models
+    static class Article {
+        String title;
+        String description;
+        String slug;
+        String date;
+        
+        Article(String title, String description, String slug, String date) {
+            this.title = title;
+            this.description = description;
+            this.slug = slug;
+            this.date = date;
+        }
+    }
+
+    private static List<Article> getArticles() {
+        return Arrays.asList(
+            new Article("Getting Started with Java", "Learn the basics of Java programming and object-oriented concepts.", "java-basics", "Apr 12, 2026"),
+            new Article("Modern Web Design Patterns", "Explore responsive layouts, CSS grid and flexbox techniques.", "web-design", "Apr 10, 2026"),
+            new Article("Static Site Generation", "Why static sites are fast, secure and easy to deploy.", "static-sites", "Apr 5, 2026"),
+            new Article("Top 10 Developer Tools", "Boost your productivity with these essential utilities.", "dev-tools", "Mar 28, 2026")
+        );
+    }
+
+    // Helper: write string to file
+    private static void writeFile(String path, String content) throws IOException {
+        Files.createDirectories(Paths.get(path).getParent());
+        Files.writeString(Paths.get(path), content);
+    }
+
+    // Generate index.html
+    private static void generateIndex() throws IOException {
+        String cardsHtml = "";
+        for (Article article : getArticles()) {
+            cardsHtml += """
+            <div class="card">
+                <h3>%s</h3>
+                <p>%s</p>
+                <span style="font-size:0.8rem; color:#64748b;">📅 %s</span>
+                <div style="margin-top:1rem;"><a href="articles/%s.html" class="btn">Read more →</a></div>
+            </div>
+            """.formatted(article.title, article.description, article.date, article.slug);
+        }
+
+        String html = """
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>Javelin | modern static site</title>
+            <style>%s</style>
+        </head>
+        <body>
+            <nav class="navbar">
+                <div class="nav-container">
+                    <div class="logo">✦ Javelin</div>
+                    <ul class="nav-links">
+                        <li><a href="index.html">Home</a></li>
+                        <li><a href="about.html">About</a></li>
+                        <li><a href="contact.html">Contact</a></li>
+                    </ul>
+                </div>
+            </nav>
+            <main class="container">
+                <div class="hero">
+                    <h1>Generate. Deploy. Shine.</h1>
+                    <p>Fully static, Java-powered website. Blazing fast, secure, and ready for any hosting.</p>
+                </div>
+                <section>
+                    <h2 style="font-size:1.9rem; margin-top:1rem;">Latest articles</h2>
+                    <div class="card-grid">
+                        %s
+                    </div>
+                </section>
+            </main>
+            <footer>
+                <div class="container">
+                    <p>© 2026 Javelin Static · Generated with Java · Modern web, minimal friction</p>
+                </div>
+            </footer>
+        </body>
+        </html>
+        """.formatted(CSS_CONTENT, cardsHtml);
+        
+        writeFile(OUTPUT_DIR + "/index.html", html);
+        System.out.println("✅ Generated: index.html");
+    }
+
+    // Generate about page
+    private static void generateAbout() throws IOException {
+        String aboutHtml = """
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>About | Javelin</title>
+            <style>%s</style>
+        </head>
+        <body>
+            <nav class="navbar">
+                <div class="nav-container">
+                    <div class="logo">✦ Javelin</div>
+                    <ul class="nav-links">
+                        <li><a href="index.html">Home</a></li>
+                        <li><a href="about.html">About</a></li>
+                        <li><a href="contact.html">Contact</a></li>
+                    </ul>
+                </div>
+            </nav>
+            <main class="container">
+                <div class="hero" style="padding: 2rem 0 1rem;">
+                    <h1>About this project</h1>
+                    <p>Java-powered static site generator — no build tools, no JavaScript framework.</p>
+                </div>
+                <div style="max-width: 800px; margin: 2rem auto; background: white; border-radius: 2rem; padding: 2rem; box-shadow: 0 8px 20px rgba(0,0,0,0.05);">
+                    <p style="font-size:1.2rem; margin-bottom:1rem;">This entire website was generated by a <strong>single Java class</strong>. The generator reads inline data, templates, and produces plain HTML + CSS files. No external dependencies, no Node.js, no complex pipelines.</p>
+                    <p>✅ Fast, secure and portable<br>✅ Works with any static hosting (Netlify, Vercel, GitHub Pages, S3)<br>✅ Fully customizable — just edit the Java source and re-run</p>
+                    <p style="margin-top: 1.5rem;">Run <code style="background:#eef2ff; padding:0.2rem 0.5rem; border-radius:12px;">javac SiteGenerator.java && java SiteGenerator</code> to rebuild.</p>
+                </div>
+            </main>
+            <footer>
+                <div class="container"><p>© 2026 Javelin Static · Pure Java magic</p></div>
+            </footer>
+        </body>
+        </html>
+        """.formatted(CSS_CONTENT);
+        
+        writeFile(OUTPUT_DIR + "/about.html", aboutHtml);
+        System.out.println("✅ Generated: about.html");
+    }
+
+    // Generate contact page
+    private static void generateContact() throws IOException {
+        String contactHtml = """
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>Contact | Javelin</title>
+            <style>%s</style>
+        </head>
+        <body>
+            <nav class="navbar">
+                <div class="nav-container">
+                    <div class="logo">✦ Javelin</div>
+                    <ul class="nav-links">
+                        <li><a href="index.html">Home</a></li>
+                        <li><a href="about.html">About</a></li>
+                        <li><a href="contact.html">Contact</a></li>
+                    </ul>
+                </div>
+            </nav>
+            <main class="container">
+                <div class="hero" style="padding: 2rem 0;">
+                    <h1>Let's connect</h1>
+                    <p>Open to ideas, collaborations, or just a chat.</p>
+                </div>
+                <div style="max-width: 600px; margin: 0 auto 3rem;">
+                    <div class="card" style="text-align: center;">
+                        <p>📧 <strong>hello@javelin.dev</strong></p>
+                        <p>🐙 GitHub / Javelin- static</p>
+                        <p>🐦 Twitter: @javelin_static</p>
+                        <hr style="margin: 1.5rem 0; border-color:#e2e8f0;">
+                        <p style="font-size:0.9rem;">This contact page is fully static — but your message lands right in the imagination 🚀</p>
+                    </div>
+                </div>
+            </main>
+            <footer><div class="container"><p>© 2026 Javelin Static · contact & credits</p></div></footer>
+        </body>
+        </html>
+        """.formatted(CSS_CONTENT);
+        
+        writeFile(OUTPUT_DIR + "/contact.html", contactHtml);
+        System.out.println("✅ Generated: contact.html");
+    }
+
+    // Generate individual article pages
+    private static void generateArticles() throws IOException {
+        Map<String, String> articleContent = new HashMap<>();
+        articleContent.put("java-basics", """
+            <h1>Getting Started with Java</h1>
+            <p><em>Published April 12, 2026</em></p>
+            <p>Java is one of the most popular programming languages powering enterprise systems, Android apps, and backend services. In this article, we explore the core concepts: JVM, object-oriented principles, and your first "Hello World".</p>
+            <p>Java's "write once, run anywhere" philosophy makes it extremely versatile. From desktop GUIs to microservices, Java remains a top choice for developers worldwide.</p>
+            <p><a href="../index.html" class="btn" style="background:#334155;">← Back to home</a></p>
+            """);
+            
+        articleContent.put("web-design", """
+            <h1>Modern Web Design Patterns</h1>
+            <p><em>Published April 10, 2026</em></p>
+            <p>Responsive design isn't optional — it's essential. CSS Grid, Flexbox, container queries, and design tokens help craft fluid interfaces. This article dives into modern layout techniques and accessibility.</p>
+            <p>Using semantic HTML and minimal JavaScript improves performance and SEO. Static sites embrace these patterns beautifully.</p>
+            <p><a href="../index.html" class="btn" style="background:#334155;">← Back to home</a></p>
+            """);
+            
+        articleContent.put("static-sites", """
+            <h1>Static Site Generation</h1>
+            <p><em>Published April 5, 2026</em></p>
+            <p>Static sites are making a comeback — fast loading times, insane security, and effortless scaling. Unlike dynamic databases, static HTML can be served via CDN with near-zero latency.</p>
+            <p>Tools like this Java generator give developers full control without complexity. SSGs are perfect for blogs, docs, portfolios, and marketing sites.</p>
+            <p><a href="../index.html" class="btn" style="background:#334155;">← Back to home</a></p>
+            """);
+            
+        articleContent.put("dev-tools", """
+            <h1>Top 10 Developer Tools</h1>
+            <p><em>Published March 28, 2026</em></p>
+            <p>Boost your productivity with CLI utilities, code linters, containerization (Docker), API testers, and version control workflows. This list includes modern essentials every developer should know.</p>
+            <p>From VS Code extensions to terminal multiplexers, discover the tools that save hours each week.</p>
+            <p><a href="../index.html" class="btn" style="background:#334155;">← Back to home</a></p>
+            """);
+
+        for (Article article : getArticles()) {
+            String bodyContent = articleContent.getOrDefault(article.slug, "<p>Content coming soon.</p>");
+            String articleHtml = """
+            <!DOCTYPE html>
+            <html lang="en">
+            <head>
+                <meta charset="UTF-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                <title>%s | Javelin</title>
+                <style>%s</style>
+            </head>
+            <body>
+                <nav class="navbar"><div class="nav-container"><div class="logo">✦ Javelin</div>
+                <ul class="nav-links"><li><a href="../index.html">Home</a><li><a href="../about.html">About</a><li><a href="../contact.html">Contact</a></ul>
+                </div></nav>
+                <main class="container" style="max-width: 800px; margin: 2rem auto;">
+                    <article style="background: white; border-radius: 2rem; padding: 2rem; box-shadow: 0 8px 20px rgba(0,0,0,0.05);">
+                        %s
+                    </article>
+                </main>
+                <footer><div class="container"><p>© 2026 Javelin · static article</p></div></footer>
+            </body>
+            </html>
+            """.formatted(article.title, CSS_CONTENT, bodyContent);
+            
+            String articlePath = OUTPUT_DIR + "/articles/" + article.slug + ".html";
+            writeFile(articlePath, articleHtml);
+            System.out.println("✅ Generated article: " + article.slug + ".html");
+        }
+    }
+
+    public static void main(String[] args) {
+        try {
+            System.out.println("🚀 Starting Javelin static site generator...");
+            // clean previous build
+            Path outputPath = Paths.get(OUTPUT_DIR);
+            if (Files.exists(outputPath)) {
+                Files.walk(outputPath)
+                    .sorted(Comparator.reverseOrder())
+                    .map(Path::toFile)
+                    .forEach(File::delete);
+                System.out.println("🧹 Cleaned previous build");
+            }
+            
+            generateIndex();
+            generateAbout();
+            generateContact();
+            generateArticles();
+            
+            System.out.println("\n✨ Generation complete! ✨");
+            System.out.println("📁 Output folder: " + new File(OUTPUT_DIR).getAbsolutePath());
+            System.out.println("🌐 Open " + OUTPUT_DIR + "/index.html in your browser.");
+        } catch (IOException e) {
+            System.err.println("❌ Error generating site: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+}
